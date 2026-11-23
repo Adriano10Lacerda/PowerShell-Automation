@@ -1057,12 +1057,5 @@ function Export-ComputerInventory {
 
 
 Export-ModuleMember -Function `
-    Get-ComputerSystemInventory, `
-    Get-OperatingSystemInventory, `
-    Get-ProcessorInventory, `
-    Get-MemoryInventory, `
-    Get-DiskInventory, `
-    Get-NetworkInventory, `
-    Get-BitLockerInventory, `
     Get-ComputerInventory, `
     Export-ComputerInventory

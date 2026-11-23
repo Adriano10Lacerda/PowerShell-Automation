@@ -56,6 +56,13 @@ if (-not (Test-Path $InterfaceFunctionsPath)) {
 Import-Module $InterfaceFunctionsPath -Force
 
 
+function Request-LauncherAuthorization {
+    param([string]$Operation)
+
+    return ((Read-Host "$Operation. Digite AUTORIZAR para esta execução ou pressione ENTER para continuar sem essa permissão") -ceq 'AUTORIZAR')
+}
+
+
 function Show-MainMenu {
 
     Clear-Host
@@ -105,7 +112,8 @@ do {
                 Write-Host "Starting AD User Provisioning..." -ForegroundColor Green
                 Write-Host ""
 
-                Start-ADUserProvisioning
+                $allowOperation = Request-LauncherAuthorization 'Permitir consultas e provisionamento real de usuário no AD'
+                Start-ADUserProvisioning -AllowRealOperation:$allowOperation
 
                 Pause
             }
@@ -115,7 +123,8 @@ do {
                 Write-Host "Starting Entra ID User Provisioning..." -ForegroundColor Green
                 Write-Host ""
 
-                Start-EntraUserProvisioning
+                $allowRead = Request-LauncherAuthorization 'Permitir leitura do Microsoft Graph para provisionamento Entra'
+                Start-EntraUserProvisioning -AllowRealRead:$allowRead
 
                 Pause
             }
@@ -125,7 +134,12 @@ do {
                 Write-Host "Starting Computer Inventory..." -ForegroundColor Green
                 Write-Host ""
 
-                Start-ComputerInventory
+                $allowCollection = Request-LauncherAuthorization 'Permitir coleta real de inventário neste computador'
+                $allowExport = $false
+                if ($allowCollection) {
+                    $allowExport = Request-LauncherAuthorization 'Permitir exportação do inventário real para o destino configurado'
+                }
+                Start-ComputerInventory -AllowRealCollection:$allowCollection -AllowRealOperation:$allowExport
 
                 Pause
             }
@@ -135,7 +149,8 @@ do {
                 Write-Host "Starting AD Group Management..." -ForegroundColor Green
                 Write-Host ""
 
-                Start-ADGroupManagement
+                $allowOperation = Request-LauncherAuthorization 'Permitir uma operação real no menu de Grupos AD'
+                Start-ADGroupManagement -AllowRealOperation:$allowOperation
 
                 Pause
             }
@@ -145,7 +160,8 @@ do {
                 Write-Host "Starting GPO Management..." -ForegroundColor Green
                 Write-Host ""
 
-                Start-GPOManagement
+                $allowOperation = Request-LauncherAuthorization 'Permitir uma operação real no menu de GPO'
+                Start-GPOManagement -AllowRealOperation:$allowOperation
 
                 Pause
             }
@@ -155,7 +171,21 @@ do {
                 Write-Host "Starting Reporting..." -ForegroundColor Green
                 Write-Host ""
 
-                Start-Reporting
+                $reportingParameters = @{
+                    AllowRealRead = (Request-LauncherAuthorization 'Permitir leitura das fontes configuradas de Reporting')
+                }
+                if ($reportingParameters.AllowRealRead -and
+                    (Request-LauncherAuthorization 'Permitir exportação real de Reporting')) {
+                    $root = Read-Host 'Informe a raiz local para a exportação de Reporting'
+                    if (-not [string]::IsNullOrWhiteSpace($root)) {
+                        $reportingParameters.AllowRealOperation = $true
+                        $reportingParameters.AllowedRoot = $root
+                    }
+                    else {
+                        Write-Host 'Exportação real bloqueada: nenhuma raiz foi informada.'
+                    }
+                }
+                Start-Reporting @reportingParameters
 
                 Pause
             }

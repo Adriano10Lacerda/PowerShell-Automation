@@ -728,6 +728,40 @@ Test-Result `
         }
     }
 
+Test-Result -TestName "Dispatcher protege modo real com WhatIf e Confirm" -Test {
+    $fixture = $Configuration | ConvertTo-Json -Depth 20 | ConvertFrom-Json
+    $fixture.SimulationMode = $false
+    $fixture.ActiveDirectory.DomainController = 'dc.example.invalid'
+    $arguments = @{
+        Operation = 'CreateGroup'
+        Configuration = $fixture
+        GroupName = 'V1-Fixture-WhatIf'
+        Description = 'Fixture local'
+    }
+
+    Assert-ADGroupExternalCallCountsZero -Scenario 'antes do dispatcher'
+    $blocked = $false
+    try {
+        $null = Invoke-ADGroupManagement @arguments -Confirm:$false
+    }
+    catch {
+        $blocked = $_.Exception.Message -match 'AllowRealOperation'
+    }
+    if (-not $blocked) {
+        throw 'Confirm false não pode substituir a autorização.'
+    }
+
+    $explicit = Invoke-ADGroupManagement @arguments -AllowRealOperation -WhatIf -Confirm:$true
+    $inherited = & {
+        $WhatIfPreference = $true
+        Invoke-ADGroupManagement @arguments -AllowRealOperation -Confirm:$false
+    }
+    if ($explicit.Success -ne $false -or $inherited.Success -ne $false) {
+        throw 'WhatIf explícito e herdado devem cancelar a mutação.'
+    }
+    Assert-ADGroupExternalCallCountsZero -Scenario 'depois de recusa, WhatIf e Confirm'
+}
+
 Test-Result `
     -TestName "Nenhuma fronteira externa foi chamada" `
     -Test {

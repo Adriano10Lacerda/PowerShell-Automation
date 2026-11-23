@@ -118,6 +118,20 @@ if ($inventoryModules.Count -ne 1) {
 }
 $inventoryModule = $inventoryModules[0]
 
+Invoke-Test -Name "Coletores CIM e BitLocker são privados" -Test {
+    $collectorNames = @(
+        'Get-ComputerSystemInventory', 'Get-OperatingSystemInventory',
+        'Get-ProcessorInventory', 'Get-MemoryInventory', 'Get-DiskInventory',
+        'Get-NetworkInventory', 'Get-BitLockerInventory'
+    )
+
+    foreach ($name in $collectorNames) {
+        if ($inventoryModule.ExportedCommands.ContainsKey($name)) {
+            throw "Coletor sem autorização exposto como comando público: $name"
+        }
+    }
+}
+
 $inventoryExternalCallCounts = @{
         GetCimInstance = 0
         GetBitLockerVolume = 0

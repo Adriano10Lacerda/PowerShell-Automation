@@ -1,3 +1,6 @@
+[CmdletBinding(SupportsShouldProcess = $true)]
+param([switch]$AllowRealOperation)
+
 $ErrorActionPreference = "Stop"
 
 # Caminhos
@@ -45,13 +48,40 @@ Write-Host ""
 
 $Option = Read-Host "Escolha uma opção"
 
+$operationParameters = @{
+    AllowRealOperation = $AllowRealOperation
+    WhatIf = if ($PSBoundParameters.ContainsKey('WhatIf')) {
+        $PSBoundParameters['WhatIf']
+    }
+    else {
+        [bool]$WhatIfPreference
+    }
+}
+if ($PSBoundParameters.ContainsKey('Confirm')) {
+    $operationParameters.Confirm = $PSBoundParameters['Confirm']
+}
+if ($Configuration.SimulationMode -eq $false -and $Option -in @('1', '2', '3', '4', '5')) {
+    if (-not $AllowRealOperation) {
+        throw "Operação real bloqueada. Autorize no launcher ou reinicie com -AllowRealOperation."
+    }
+
+    if ($Option -in @('2', '3', '4') -and -not $PSBoundParameters.ContainsKey('Confirm')) {
+        $operationParameters.Confirm = $true
+    }
+
+    if ($operationParameters.WhatIf -and $Option -in @('1', '5')) {
+        Write-Host "WhatIf: nenhuma consulta real foi realizada."
+        return
+    }
+}
+
 switch ($Option) {
 
     "1" {
 
         $GroupName = Read-Host "Digite o nome do grupo"
 
-        $Result = Invoke-ADGroupManagement `
+        $Result = Invoke-ADGroupManagement @operationParameters `
             -Operation CheckGroup `
             -Configuration $Configuration `
             -GroupName $GroupName
@@ -66,7 +96,7 @@ switch ($Option) {
         $GroupName = Read-Host "Digite o nome do grupo"
         $Description = Read-Host "Digite a descrição do grupo"
 
-        $Result = Invoke-ADGroupManagement `
+        $Result = Invoke-ADGroupManagement @operationParameters `
             -Operation CreateGroup `
             -Configuration $Configuration `
             -GroupName $GroupName `
@@ -82,7 +112,7 @@ switch ($Option) {
         $GroupName = Read-Host "Digite o nome do grupo"
         $UserName = Read-Host "Digite o SamAccountName do usuário"
 
-        $Result = Invoke-ADGroupManagement `
+        $Result = Invoke-ADGroupManagement @operationParameters `
             -Operation AddMember `
             -Configuration $Configuration `
             -GroupName $GroupName `
@@ -98,7 +128,7 @@ switch ($Option) {
         $GroupName = Read-Host "Digite o nome do grupo"
         $UserName = Read-Host "Digite o SamAccountName do usuário"
 
-        $Result = Invoke-ADGroupManagement `
+        $Result = Invoke-ADGroupManagement @operationParameters `
             -Operation RemoveMember `
             -Configuration $Configuration `
             -GroupName $GroupName `
@@ -113,7 +143,7 @@ switch ($Option) {
 
         $GroupName = Read-Host "Digite o nome do grupo"
 
-        $Result = Invoke-ADGroupManagement `
+        $Result = Invoke-ADGroupManagement @operationParameters `
             -Operation ListMembers `
             -Configuration $Configuration `
             -GroupName $GroupName

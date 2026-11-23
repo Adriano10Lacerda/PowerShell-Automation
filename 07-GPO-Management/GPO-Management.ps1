@@ -1,3 +1,6 @@
+[CmdletBinding(SupportsShouldProcess = $true)]
+param([switch]$AllowRealOperation)
+
 $ErrorActionPreference = "Stop"
 
 # ============================================================
@@ -90,6 +93,33 @@ Write-Host ""
 
 $Option = Read-Host "Escolha uma opção"
 
+$operationParameters = @{
+    AllowRealOperation = $AllowRealOperation
+    WhatIf = if ($PSBoundParameters.ContainsKey('WhatIf')) {
+        $PSBoundParameters['WhatIf']
+    }
+    else {
+        [bool]$WhatIfPreference
+    }
+}
+if ($PSBoundParameters.ContainsKey('Confirm')) {
+    $operationParameters.Confirm = $PSBoundParameters['Confirm']
+}
+if ($Configuration.SimulationMode -eq $false -and $Option -in @('1', '2', '3', '4', '5')) {
+    if (-not $AllowRealOperation) {
+        throw "Operação real bloqueada. Autorize no launcher ou reinicie com -AllowRealOperation."
+    }
+
+    if ($Option -in @('3') -and -not $PSBoundParameters.ContainsKey('Confirm')) {
+        $operationParameters.Confirm = $true
+    }
+
+    if ($operationParameters.WhatIf -and $Option -in @('1', '2', '4', '5')) {
+        Write-Host "WhatIf: nenhuma consulta real foi realizada."
+        return
+    }
+}
+
 
 # ============================================================
 # PROCESSAMENTO
@@ -111,7 +141,7 @@ switch ($Option) {
 
         $GPOName = Read-Host "Digite o nome da GPO"
 
-        $Result = Invoke-GPOManagement `
+        $Result = Invoke-GPOManagement @operationParameters `
             -Operation CheckGPO `
             -Configuration $Configuration `
             -GPOName $GPOName
@@ -134,7 +164,7 @@ switch ($Option) {
             break
         }
 
-        $Result = Invoke-GPOManagement `
+        $Result = Invoke-GPOManagement @operationParameters `
             -Operation ListGPOs `
             -Configuration $Configuration
 
@@ -162,7 +192,7 @@ switch ($Option) {
         $GPOName = Read-Host "Digite o nome da nova GPO"
         $Description = Read-Host "Digite a descrição da GPO"
 
-        $Result = Invoke-GPOManagement `
+        $Result = Invoke-GPOManagement @operationParameters `
             -Operation CreateGPO `
             -Configuration $Configuration `
             -GPOName $GPOName `
@@ -188,7 +218,7 @@ switch ($Option) {
 
         $GPOName = Read-Host "Digite o nome da GPO"
 
-        $Result = Invoke-GPOManagement `
+        $Result = Invoke-GPOManagement @operationParameters `
             -Operation CheckLinks `
             -Configuration $Configuration `
             -GPOName $GPOName
@@ -223,7 +253,7 @@ switch ($Option) {
 
         $GPOName = Read-Host "Digite o nome da GPO"
 
-        $Result = Invoke-GPOManagement `
+        $Result = Invoke-GPOManagement @operationParameters `
             -Operation ListLinks `
             -Configuration $Configuration `
             -GPOName $GPOName

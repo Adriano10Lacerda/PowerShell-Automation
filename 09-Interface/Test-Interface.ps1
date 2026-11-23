@@ -246,6 +246,101 @@ Invoke-Test "Módulo 08 existe" {
 }
 
 
+Invoke-Test "Wrappers encaminham apenas os parâmetros declarados para cada script" {
+    $tokens = $null
+    $errors = $null
+    $moduleAst = [System.Management.Automation.Language.Parser]::ParseFile(
+        $InterfaceFunctionsPath, [ref]$tokens, [ref]$errors)
+    if ($errors.Count -gt 0) { throw 'Erro de sintaxe no módulo do launcher.' }
+
+    $expected = @{
+        'Start-ADUserProvisioning'    = @('AllowRealOperation')
+        'Start-EntraUserProvisioning' = @('AllowRealRead')
+        'Start-ComputerInventory'     = @('AllowRealCollection', 'AllowRealOperation')
+        'Start-ADGroupManagement'     = @('AllowRealOperation')
+        'Start-GPOManagement'         = @('AllowRealOperation')
+        'Start-Reporting'             = @('AllowRealRead', 'AllowRealOperation', 'AllowedRoot')
+    }
+
+    foreach ($name in $expected.Keys) {
+        $wrapper = $moduleAst.Find({
+            param($node)
+            $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
+        }, $false)
+        $parameters = @($wrapper.Body.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
+        if (Compare-Object -ReferenceObject $expected[$name] -DifferenceObject $parameters) {
+            throw "Parâmetros inesperados em $name."
+        }
+        $call = $wrapper.Body.Find({
+            param($node)
+            $node -is [System.Management.Automation.Language.CommandAst] -and
+            $node.InvocationOperator -eq 'Ampersand'
+        }, $false)
+        if ($call.Extent.Text -cne '& $ScriptPath @PSBoundParameters') {
+            throw "Encaminhamento inesperado em $name."
+        }
+    }
+}
+
+Invoke-Test "Menus de Grupos e GPO propagam autorização, WhatIf e Confirm" {
+    $entrypoints = @{
+        '../06-AD-Group-Management/AD-Group-Management.ps1' = 'Invoke-ADGroupManagement'
+        '../07-GPO-Management/GPO-Management.ps1'          = 'Invoke-GPOManagement'
+    }
+
+    foreach ($file in $entrypoints.Keys) {
+        $tokens = $null
+        $errors = $null
+        $entryAst = [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PSScriptRoot $file), [ref]$tokens, [ref]$errors)
+        if ($errors.Count -gt 0) { throw "Erro de sintaxe em $file." }
+
+        $calls = @($entryAst.FindAll({
+            param($node)
+            $node -is [System.Management.Automation.Language.CommandAst] -and
+            $node.GetCommandName() -eq $entrypoints[$file]
+        }, $true))
+        if ($calls.Count -ne 5) { throw "Esperadas cinco operações em $file." }
+        foreach ($call in $calls) {
+            if ($call.CommandElements[1].Extent.Text -cne '@operationParameters') {
+                throw "Operação sem splat de autorização em $file."
+            }
+        }
+
+        if ($entryAst.Extent.Text -notmatch 'AllowRealOperation = \$AllowRealOperation' -or
+            $entryAst.Extent.Text -notmatch '\$PSBoundParameters\[''WhatIf''\]' -or
+            $entryAst.Extent.Text -notmatch '\[bool\]\$WhatIfPreference' -or
+            $entryAst.Extent.Text -notmatch '\$operationParameters\.Confirm = \$PSBoundParameters\[''Confirm''\]') {
+            throw "Parâmetros de autorização ou ShouldProcess ausentes em $file."
+        }
+    }
+}
+
+Invoke-Test "Launcher só concede autorização com AUTORIZAR exato" {
+    $tokens = $null
+    $errors = $null
+    $launcherAst = [System.Management.Automation.Language.Parser]::ParseFile(
+        (Join-Path $PSScriptRoot 'Interface.ps1'), [ref]$tokens, [ref]$errors)
+    if ($errors.Count -gt 0) { throw 'Erro de sintaxe no launcher.' }
+
+    $authorization = $launcherAst.Find({
+        param($node)
+        $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+        $node.Name -eq 'Request-LauncherAuthorization'
+    }, $false).Body.GetScriptBlock()
+
+    function Read-Host {
+        param([string]$Prompt)
+        return $answer
+    }
+
+    foreach ($answer in @('', 'N', 'autorizar', 'AUTORIZAR')) {
+        if ((& $authorization 'Operação fictícia') -ne ($answer -ceq 'AUTORIZAR')) {
+            throw 'A autorização não correspondeu à decisão do operador.'
+        }
+    }
+}
+
 # ==========================================================
 # Resultado
 # ==========================================================

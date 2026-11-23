@@ -2,7 +2,6 @@
 # Prepared for separately authorized offline execution. NOT RUN in Mission 81-E.
 $ErrorActionPreference = 'Stop'
 $launcherPath = Join-Path $PSScriptRoot 'Interface.ps1'
-$source = [IO.File]::ReadAllText($launcherPath)
 
 function Assert-DemoCondition {
     param([bool]$Condition, [string]$Message)
@@ -36,23 +35,23 @@ Assert-DemoCondition (@($branch.FindAll({ param($n) $n -is [System.Management.Au
 Assert-DemoCondition ($branch.Clauses[0].Item2.Statements[-1] -is [System.Management.Automation.Language.ReturnStatementAst]) 'Demo must return before normal startup.'
 Assert-DemoCondition ($branch.Extent.Text -match '\$ErrorActionPreference\s*=\s*''Stop''') 'Demo errors must terminate.'
 
-# Compare the entire original normal body, ignoring only CRLF/LF representation.
-$marker = '$InterfaceFunctionsPath = Join-Path $PSScriptRoot "Interface-Functions.psm1"'
-$offset = $source.IndexOf($marker, [StringComparison]::Ordinal)
-Assert-DemoCondition ($offset -ge 0) 'Normal startup marker is missing.'
-$normalBytes = [Text.Encoding]::UTF8.GetBytes($source.Substring($offset).Replace("`r`n", "`n"))
-$sha = [Security.Cryptography.SHA256]::Create()
-try { $normalHash = ([BitConverter]::ToString($sha.ComputeHash($normalBytes))).Replace('-', '') }
-finally { $sha.Dispose() }
-Assert-DemoCondition ($normalHash -ceq '445DC31D1340D9736EF4CF532124C5EDDE4905C1323925FB1664815CB421E7C3') 'Original normal flow changed.'
+$normalImports = @($ast.FindAll({
+    param($n)
+    $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Import-Module'
+}, $true))
+Assert-DemoCondition ($normalImports.Count -gt 0) 'Normal startup must import the launcher module.'
+foreach ($normalImport in $normalImports) {
+    Assert-DemoCondition ($normalImport.Extent.StartOffset -ge $branch.Extent.EndOffset) 'Import must follow the Demo branch.'
+}
 
 function Invoke-DemoScenario {
-    param([string[]]$Inputs, [ValidateSet('Demo','Normal','FalseDemo')][string]$Mode = 'Demo', [int]$FailReadAt = 0)
+    param([string[]]$Inputs, [ValidateSet('Demo','Normal','FalseDemo','Dispatch')][string]$Mode = 'Demo', [int]$FailReadAt = 0)
     $fixture = [PSCustomObject]@{
         InputQueue = [Collections.Generic.Queue[string]]::new()
         Output = [Collections.Generic.List[string]]::new()
         Forbidden = [Collections.Generic.List[string]]::new()
-        Reads = 0; Imports = 0; PathChecks = 0; Returned = $false; Error = $null
+        Routes = [Collections.Generic.List[string]]::new()
+        Pauses = 0; Reads = 0; Imports = 0; PathChecks = 0; Returned = $false; Error = $null
     }
     foreach ($value in $Inputs) { $fixture.InputQueue.Enqueue($value) }
     try {
@@ -95,13 +94,33 @@ function Invoke-DemoScenario {
                 'Invoke-Expression','Start-Process','Get-ComputerInfo','Get-Date','hostname','whoami','Pause',
                 'Start-PasswordGenerator','Start-Configuration','Start-ADUserProvisioning','Start-EntraUserProvisioning',
                 'Start-ComputerInventory','Start-ADGroupManagement','Start-GPOManagement','Start-Reporting')
+            $routes = @('Start-ADUserProvisioning','Start-EntraUserProvisioning','Start-ComputerInventory',
+                'Start-ADGroupManagement','Start-GPOManagement','Start-Reporting')
             foreach ($name in $blocked) {
+                if ($ScenarioMode -eq 'Dispatch' -and $name -in ($routes + 'Pause')) { continue }
                 Set-Item -LiteralPath ('Function:\local:' + $name) -Value {
                     $State.Forbidden.Add($MyInvocation.MyCommand.Name)
                     throw 'Forbidden operation reached a sentinel.'
                 }
             }
-            if ($ScenarioMode -eq 'Normal') { & $TargetScript }
+            if ($ScenarioMode -eq 'Dispatch') {
+                foreach ($name in $routes) {
+                    Set-Item -LiteralPath ('Function:\local:' + $name) -Value {
+                        [CmdletBinding()]
+                        param([switch]$AllowRealRead, [switch]$AllowRealCollection,
+                            [switch]$AllowRealOperation, [string]$AllowedRoot)
+                        $route = $MyInvocation.MyCommand.Name
+                        $State.Routes.Add(('{0}|{1}|{2}|{3}|{4}' -f $route, [bool]$AllowRealRead,
+                            [bool]$AllowRealCollection, [bool]$AllowRealOperation, $AllowedRoot))
+                        if ($route -eq 'Start-GPOManagement' -and $AllowRealOperation) {
+                            throw 'Cancelamento fictício da operação GPO.'
+                        }
+                    }
+                }
+                Set-Item -LiteralPath 'Function:\local:Pause' -Value { $State.Pauses++ }
+            }
+
+            if ($ScenarioMode -in @('Normal','Dispatch')) { & $TargetScript }
             elseif ($ScenarioMode -eq 'FalseDemo') { & $TargetScript -Demo:$false }
             else { & $TargetScript -Demo }
             $State.Returned = $true
@@ -152,6 +171,39 @@ foreach ($normalMode in @('Normal','FalseDemo')) {
         $r = Invoke-DemoScenario -Inputs @('0') -Mode $normalMode
         Assert-DemoCondition ($r.Returned -and $null -eq $r.Error -and $r.Imports -eq 1 -and $r.PathChecks -eq 1) 'Normal startup contract changed.'
     }
+}
+Invoke-DemoCheck 'Normal dispatch scopes authorization to each route and returns after cancellation' {
+    $r = Invoke-DemoScenario -Mode Dispatch -Inputs @(
+        '2','AUTORIZAR', '2','', '3','AUTORIZAR', '3','N',
+        '4','AUTORIZAR','AUTORIZAR', '4','AUTORIZAR','N', '4','',
+        '5','AUTORIZAR', '5','', '6','AUTORIZAR', '6','N',
+        '7','AUTORIZAR','AUTORIZAR','C:\V1-Fixture',
+        '7','AUTORIZAR','AUTORIZAR','',
+        '7','AUTORIZAR','N', '7','', '0'
+    )
+    $expected = @(
+        'Start-ADUserProvisioning|False|False|True|'
+        'Start-ADUserProvisioning|False|False|False|'
+        'Start-EntraUserProvisioning|True|False|False|'
+        'Start-EntraUserProvisioning|False|False|False|'
+        'Start-ComputerInventory|False|True|True|'
+        'Start-ComputerInventory|False|True|False|'
+        'Start-ComputerInventory|False|False|False|'
+        'Start-ADGroupManagement|False|False|True|'
+        'Start-ADGroupManagement|False|False|False|'
+        'Start-GPOManagement|False|False|True|'
+        'Start-GPOManagement|False|False|False|'
+        'Start-Reporting|True|False|True|C:\V1-Fixture'
+        'Start-Reporting|True|False|False|'
+        'Start-Reporting|True|False|False|'
+        'Start-Reporting|False|False|False|'
+    )
+    Assert-DemoCondition ($r.Returned -and $null -eq $r.Error -and $r.InputQueue.Count -eq 0) 'Normal dispatch did not return.'
+    Assert-DemoCondition ($r.Imports -eq 1 -and $r.PathChecks -eq 1) 'Unexpected normal startup.'
+    Assert-DemoCondition (($r.Routes -join "`n") -ceq ($expected -join "`n")) 'Incorrect route or authorization.'
+    Assert-DemoCondition ($r.Pauses -eq $expected.Count) 'A route failed to return to the menu.'
+    Assert-DemoCondition ($r.Output -contains 'Cancelamento fictício da operação GPO.') 'Cancellation was not reported.'
+    Assert-DemoCondition ($r.Output -contains 'Exportação real bloqueada: nenhuma raiz foi informada.') 'Blank root was not reported.'
 }
 Write-Host "Demo checks: $script:passed passed; $script:failed failed."
 if ($script:failed -gt 0) { exit 1 }

@@ -660,6 +660,41 @@ Test-Result "WhatIf não altera os fixtures em memória" {
 # TESTE 25 - Stubs fail-closed nunca acionados
 # ============================================================
 
+Test-Result "Dispatcher protege modo real com WhatIf e Confirm" {
+    $fixture = Copy-GPOTestConfiguration
+    $fixture.SimulationMode = $false
+    $fixture.ActiveDirectory.DomainController = 'dc.example.invalid'
+    $fixture.ActiveDirectory.TargetDomain = 'example.invalid'
+    $arguments = @{
+        Operation = 'CreateGPO'
+        Configuration = $fixture
+        GPOName = 'V1-Fixture-WhatIf'
+        Description = 'Fixture local'
+    }
+
+    Assert-GPOExternalCallCountsZero -Scenario 'antes do dispatcher'
+    $blocked = $false
+    try {
+        $null = Invoke-GPOManagement @arguments -Confirm:$false
+    }
+    catch {
+        $blocked = $_.Exception.Message -match 'autorização explícita'
+    }
+    if (-not $blocked) {
+        throw 'Confirm false não pode substituir a autorização.'
+    }
+
+    $explicit = Invoke-GPOManagement @arguments -AllowRealOperation -WhatIf -Confirm:$true
+    $inherited = & {
+        $WhatIfPreference = $true
+        Invoke-GPOManagement @arguments -AllowRealOperation -Confirm:$false
+    }
+    if ($explicit.Success -ne $false -or $inherited.Success -ne $false) {
+        throw 'WhatIf explícito e herdado devem cancelar a mutação.'
+    }
+    Assert-GPOExternalCallCountsZero -Scenario 'depois de recusa, WhatIf e Confirm'
+}
+
 Test-Result "Nenhum cmdlet externo de Group Policy foi chamado" {
 
     $Counts = Get-GPOExternalCallCounts

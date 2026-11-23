@@ -1172,6 +1172,9 @@ $MockConfig = $TestConfig |
     ConvertFrom-Json
 
 $MockConfig.SimulationMode = $false
+$MockConfig.TenantId = "00000000-0000-0000-0000-000000000001"
+$global:EntraMockTenantId = $MockConfig.TenantId
+$global:EntraMockGraphUserCalls = 0
 
 $MockUser = [PSCustomObject]@{
     FirstName         = "Teste"
@@ -1192,7 +1195,7 @@ try {
 
     function global:Get-MgContext {
         return [PSCustomObject]@{
-            TenantId = "00000000-0000-0000-0000-000000000000"
+            TenantId = $global:EntraMockTenantId
             Account  = "teste@example.onmicrosoft.com"
             AuthType = "Mock"
             Scopes   = @("User.ReadWrite.All")
@@ -1226,6 +1229,8 @@ try {
             $ErrorAction
         )
 
+    $global:EntraMockGraphUserCalls++
+
     if (
         $UserId -eq $MockUser.UserPrincipalName
     ) {
@@ -1253,6 +1258,7 @@ try {
             [string]$ErrorAction
         )
 
+        $global:EntraMockGraphUserCalls++
         $global:EntraMockParameters = $BodyParameter
 
         if ($global:EntraMockScenario -eq "CreationFailure") {
@@ -1263,6 +1269,46 @@ try {
             Id = "MOCK-USER-ID-001"
         }
     }
+
+    # ============================================
+    # CONTEXTO INVÁLIDO - CONSULTA PÚBLICA E PROVISIONAMENTO
+    # ============================================
+
+    $ExpectedTenantId = $MockConfig.TenantId
+    foreach ($TenantScenario in @(
+        @{ Expected = $ExpectedTenantId; Actual = ''; ErrorPattern = 'não possui TenantId' },
+        @{ Expected = $ExpectedTenantId; Actual = '00000000-0000-0000-0000-000000000002'; ErrorPattern = 'não corresponde' },
+        @{ Expected = ''; Actual = $ExpectedTenantId; ErrorPattern = 'TenantId.*obrigatório' }
+    )) {
+        $MockConfig.TenantId = $TenantScenario.Expected
+        $global:EntraMockTenantId = $TenantScenario.Actual
+
+        foreach ($Operation in @(
+            { Test-EntraUserExists -Configuration $MockConfig -UserPrincipalName $MockUser.UserPrincipalName -AllowRealRead },
+            { New-EntraUserProvision -Configuration $MockConfig -User $MockUser -AllowRealRead -AllowRealOperation -Confirm:$false }
+        )) {
+            $TotalTests++
+            $global:EntraMockGraphUserCalls = 0
+            $Blocked = $false
+            try {
+                $null = & $Operation
+            }
+            catch {
+                $Blocked = $_.Exception.Message -match $TenantScenario.ErrorPattern
+            }
+
+            if ($Blocked -and $global:EntraMockGraphUserCalls -eq 0) {
+                $PassedTests++
+                Write-Host "PASSOU - Contexto inválido bloqueado sem Get-MgUser ou New-MgUser." -ForegroundColor Green
+            }
+            else {
+                $FailedTests++
+                Write-Host "FALHOU - Contexto inválido não bloqueado antes de consultar ou criar." -ForegroundColor Red
+            }
+        }
+    }
+    $MockConfig.TenantId = $ExpectedTenantId
+    $global:EntraMockTenantId = $ExpectedTenantId
 
     # ============================================
     # TESTE 17 - CRIAÇÃO COM MOCKS
@@ -1441,7 +1487,7 @@ finally {
         -ErrorAction SilentlyContinue
 
     Remove-Variable `
-        -Name EntraMockParameters `
+        -Name EntraMockParameters, EntraMockTenantId, EntraMockGraphUserCalls `
         -Scope Global `
         -ErrorAction SilentlyContinue
 }

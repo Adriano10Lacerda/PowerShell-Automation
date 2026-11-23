@@ -753,10 +753,10 @@ function Invoke-ADGroupManagement {
 
     $ShouldProcessParameters = @{}
     if ($PSBoundParameters.ContainsKey("WhatIf")) {
-        $ShouldProcessParameters["WhatIf"] = $WhatIf
+        $ShouldProcessParameters["WhatIf"] = $PSBoundParameters["WhatIf"]
     }
     if ($PSBoundParameters.ContainsKey("Confirm")) {
-        $ShouldProcessParameters["Confirm"] = $Confirm
+        $ShouldProcessParameters["Confirm"] = $PSBoundParameters["Confirm"]
     }
 
     switch ($Operation) {

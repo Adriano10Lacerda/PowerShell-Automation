@@ -567,10 +567,10 @@ function Invoke-GPOManagement {
                 AllowRealOperation = $AllowRealOperation
             }
             if ($PSBoundParameters.ContainsKey("WhatIf")) {
-                $CreateParameters["WhatIf"] = $WhatIf
+                $CreateParameters["WhatIf"] = $PSBoundParameters["WhatIf"]
             }
             if ($PSBoundParameters.ContainsKey("Confirm")) {
-                $CreateParameters["Confirm"] = $Confirm
+                $CreateParameters["Confirm"] = $PSBoundParameters["Confirm"]
             }
             return New-GPOProvision @CreateParameters
         }

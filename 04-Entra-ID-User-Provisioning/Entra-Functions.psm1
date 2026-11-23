@@ -278,6 +278,8 @@ function Test-EntraUserExists {
     # Verificar módulo
     # ============================================================
 
+    $null = Test-EntraTenantConnection -Configuration $Configuration -AllowRealRead:$AllowRealRead
+
     if (-not (Get-Command Get-MgUser -ErrorAction SilentlyContinue)) {
 
         throw @"
@@ -350,6 +352,10 @@ function Test-EntraTenantConnection {
     # Verificar Microsoft Graph
     # ============================================================
 
+    if ([string]::IsNullOrWhiteSpace($Configuration.TenantId)) {
+        throw "O TenantId configurado é obrigatório para consultar o Microsoft Graph."
+    }
+
     if (-not (Get-Command Get-MgContext -ErrorAction SilentlyContinue)) {
 
         throw @"
@@ -387,10 +393,7 @@ Conecte-se explicitamente ao tenant Microsoft Entra ID.
 "@
     }
 
-    if (
-        -not [string]::IsNullOrWhiteSpace($Configuration.TenantId) -and
-        $Context.TenantId -ne $Configuration.TenantId
-    ) {
+    if ($Context.TenantId -ne $Configuration.TenantId) {
 
         throw @"
 O tenant autenticado não corresponde ao TenantId configurado.
@@ -642,13 +645,8 @@ function New-EntraUserProvision {
         }
     }
 
-    # ============================================================
-    # Validar sessão Graph
-    # ============================================================
-
-    $null = Test-EntraTenantConnection `
-        -Configuration $Configuration `
-        -AllowRealRead:$AllowRealRead
+    # Revalidar a sessão antes de preparar a criação.
+    $null = Test-EntraTenantConnection -Configuration $Configuration -AllowRealRead:$AllowRealRead
 
     # ============================================================
     # Solicitar senha

@@ -45,6 +45,20 @@ From the repository root, run:
 .\09-Interface\Interface.ps1
 ```
 
+### Operation authorization
+
+For options 2–7, type `AUTORIZAR` at the applicable prompt to grant permission
+for that launch. Press Enter to continue without granting it. Each launch starts
+with a fresh decision. A real configuration still requires explicit authorization.
+
+- AD accepts `-AllowRealOperation`. Entra accepts `-AllowRealRead` and asks for
+  separate confirmation before provisioning.
+- Inventory asks separately for real collection and export.
+- Groups and GPO forward the authorization to the single operation chosen in
+  their menus. Real mutations request confirmation for the target.
+- Reporting asks separately for source reads and real export. Export also requires
+  an operator-selected local root. An empty root leaves only the read permission.
+
 ### Offline Demo / ViewOnly
 
 Run the launcher as a script with `-Demo` to browse embedded fictional pages:

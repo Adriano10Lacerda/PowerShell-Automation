@@ -23,6 +23,7 @@ function Start-Configuration {
 
 
 function Start-ADUserProvisioning {
+    param([switch]$AllowRealOperation)
 
     $ScriptPath = Join-Path $PSScriptRoot "..\03-AD-User-Provisioning\Provision-ADUser.ps1"
 
@@ -30,11 +31,12 @@ function Start-ADUserProvisioning {
         throw "AD User Provisioning não encontrado: $ScriptPath"
     }
 
-    & $ScriptPath
+    & $ScriptPath @PSBoundParameters
 }
 
 
 function Start-EntraUserProvisioning {
+    param([switch]$AllowRealRead)
 
     $ScriptPath = Join-Path $PSScriptRoot "..\04-Entra-ID-User-Provisioning\Provision-EntraUser.ps1"
 
@@ -42,11 +44,12 @@ function Start-EntraUserProvisioning {
         throw "Entra ID User Provisioning não encontrado: $ScriptPath"
     }
 
-    & $ScriptPath
+    & $ScriptPath @PSBoundParameters
 }
 
 
 function Start-ComputerInventory {
+    param([switch]$AllowRealCollection, [switch]$AllowRealOperation)
 
     $ScriptPath = Join-Path $PSScriptRoot "..\05-Computer-Inventory\Computer-Inventory.ps1"
 
@@ -54,11 +57,12 @@ function Start-ComputerInventory {
         throw "Computer Inventory não encontrado: $ScriptPath"
     }
 
-    & $ScriptPath
+    & $ScriptPath @PSBoundParameters
 }
 
 
 function Start-ADGroupManagement {
+    param([switch]$AllowRealOperation)
 
     $ScriptPath = Join-Path $PSScriptRoot "..\06-AD-Group-Management\AD-Group-Management.ps1"
 
@@ -66,11 +70,12 @@ function Start-ADGroupManagement {
         throw "AD Group Management não encontrado: $ScriptPath"
     }
 
-    & $ScriptPath
+    & $ScriptPath @PSBoundParameters
 }
 
 
 function Start-GPOManagement {
+    param([switch]$AllowRealOperation)
 
     $ScriptPath = Join-Path $PSScriptRoot "..\07-GPO-Management\GPO-Management.ps1"
 
@@ -78,11 +83,12 @@ function Start-GPOManagement {
         throw "GPO Management não encontrado: $ScriptPath"
     }
 
-    & $ScriptPath
+    & $ScriptPath @PSBoundParameters
 }
 
 
 function Start-Reporting {
+    param([switch]$AllowRealRead, [switch]$AllowRealOperation, [string]$AllowedRoot)
 
     $ScriptPath = Join-Path $PSScriptRoot "..\08-Reporting\Reporting.ps1"
 
@@ -90,7 +96,7 @@ function Start-Reporting {
         throw "Reporting não encontrado: $ScriptPath"
     }
 
-    & $ScriptPath
+    & $ScriptPath @PSBoundParameters
 }
 
 
