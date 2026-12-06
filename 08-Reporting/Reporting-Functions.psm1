@@ -692,7 +692,9 @@ function Write-ReportingTextCreateNew {
         [AllowEmptyString()]
         [string]$Content,
 
+        # The list starts empty on the first file written; it is filled in place.
         [Parameter(Mandatory = $true)]
+        [AllowEmptyCollection()]
         [System.Collections.Generic.List[string]]$CreatedFiles
     )
 

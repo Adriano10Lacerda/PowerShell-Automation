@@ -1,3 +1,5 @@
+#Requires -Version 7.0
+
 [CmdletBinding(SupportsShouldProcess = $true)]
 param([switch]$AllowRealOperation)
 

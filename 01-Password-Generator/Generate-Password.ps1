@@ -1,3 +1,5 @@
+#Requires -Version 7.0
+
 # ===========================================
 # Enterprise Password Generator
 # Author: Adriano Felix Lacerda

@@ -1,3 +1,5 @@
+#Requires -Version 7.0
+
 # ===========================================
 # Enterprise Configuration Validator
 # Author: Adriano Felix Lacerda

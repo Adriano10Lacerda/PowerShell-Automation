@@ -569,6 +569,11 @@ function Invoke-GPOManagement {
             if ($PSBoundParameters.ContainsKey("WhatIf")) {
                 $CreateParameters["WhatIf"] = $PSBoundParameters["WhatIf"]
             }
+            elseif ($PSCmdlet.SessionState.PSVariable.GetValue("WhatIfPreference")) {
+                # Script modules do not inherit the caller's $WhatIfPreference;
+                # honor it explicitly so an inherited WhatIf never reaches a real mutation.
+                $CreateParameters["WhatIf"] = $true
+            }
             if ($PSBoundParameters.ContainsKey("Confirm")) {
                 $CreateParameters["Confirm"] = $PSBoundParameters["Confirm"]
             }

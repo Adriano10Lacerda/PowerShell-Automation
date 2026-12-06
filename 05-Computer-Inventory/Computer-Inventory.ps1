@@ -1,3 +1,5 @@
+#Requires -Version 7.0
+
 # ============================================
 # Computer-Inventory.ps1
 # PowerShell Automation

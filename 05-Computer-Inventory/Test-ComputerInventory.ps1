@@ -117,6 +117,12 @@ if ($inventoryModules.Count -ne 1) {
     throw "Esperada uma instância Inventory-Functions; encontradas $($inventoryModules.Count)."
 }
 $inventoryModule = $inventoryModules[0]
+# Preserve the real writer so stubs that replace it can be undone (removing the
+# stub alone would delete the module's own function).
+$script:OriginalCreateNewWriter = & $inventoryModule { ${function:Write-ComputerInventoryFileCreateNew} }
+if ($null -eq $script:OriginalCreateNewWriter) {
+    throw 'Write-ComputerInventoryFileCreateNew original não encontrado no módulo.'
+}
 
 Invoke-Test -Name "Coletores CIM e BitLocker são privados" -Test {
     $collectorNames = @(
@@ -698,7 +704,7 @@ try {
             Set-Item Function:\script:Get-Item -Value {
                 # V1-HARNESS:EXPORT-GET-ITEM-STUB
                 [CmdletBinding()]
-                param([string]$LiteralPath, [switch]$Force, [string]$ErrorAction)
+                param([string]$LiteralPath, [switch]$Force)
                 $fullPath = [System.IO.Path]::GetFullPath($LiteralPath)
                 [PSCustomObject]@{
                     FullName = $fullPath
@@ -710,14 +716,14 @@ try {
             Set-Item Function:\script:Test-Path -Value {
                 # V1-HARNESS:EXPORT-TEST-PATH-STUB
                 [CmdletBinding()]
-                param([string]$LiteralPath, [switch]$PathType, [string]$ErrorAction)
+                param([string]$LiteralPath, [switch]$PathType)
                 return $true
             } -Force
 
             Set-Item Function:\script:New-Item -Value {
                 # V1-HARNESS:EXPORT-NEW-ITEM-FAIL-CLOSED
                 [CmdletBinding()]
-                param([string]$ItemType, [string]$Path, [string]$ErrorAction)
+                param([string]$ItemType, [string]$Path)
                 $script:ExportMutationCounters.NewItem++
                 throw "New-Item inesperado bloqueado: $Path"
             } -Force
@@ -779,16 +785,18 @@ try {
         }
         finally {
             $inventoryModule.SessionState.InvokeCommand.InvokeScript($true, {
-                foreach ($name in @('Get-Item', 'Test-Path', 'New-Item', 'Write-ComputerInventoryFileCreateNew')) {
+                param($OriginalWriter)
+                foreach ($name in @('Get-Item', 'Test-Path', 'New-Item')) {
                     Microsoft.PowerShell.Management\Remove-Item `
-                        -LiteralPath ("Function:\script:" + $name) `
+                        -Path ("Function:\" + $name) `
                         -ErrorAction SilentlyContinue
                 }
+                Set-Item Function:\script:Write-ComputerInventoryFileCreateNew -Value $OriginalWriter -Force
                 Microsoft.PowerShell.Utility\Remove-Variable `
                     -Name ExportMutationCounters `
                     -Scope Script `
                     -ErrorAction SilentlyContinue
-            }, $null, @()) | Out-Null
+            }, $null, @($script:OriginalCreateNewWriter)) | Out-Null
         }
     }
 
@@ -970,7 +978,9 @@ try {
         $partialConfig.Output.Formats = @('JSON', 'CSV')
         $partialCounts = [hashtable]::Synchronized(@{ Calls = 0 })
 
-        $inventoryModule.SessionState.InvokeCommand.InvokeScript($true, {
+        # `& $module {}` runs in the module's own scope, so this replaces the
+        # module function (InvokeScript with a local scope did not).
+        & $inventoryModule {
             param($Counters)
             Set-Item Function:\script:Write-ComputerInventoryFileCreateNew -Value ({
                 # V1-HARNESS:EXPORT-PARTIAL-WRITER
@@ -980,7 +990,7 @@ try {
                     throw [System.IO.IOException]::new('Falha sintética na segunda gravação.')
                 }
             }.GetNewClosure()) -Force
-        }, $null, @($partialCounts)) | Out-Null
+        } $partialCounts | Out-Null
 
         try {
             $partialResult = Export-ComputerInventory `
@@ -998,11 +1008,10 @@ try {
             }
         }
         finally {
-            $inventoryModule.SessionState.InvokeCommand.InvokeScript($true, {
-                Microsoft.PowerShell.Management\Remove-Item `
-                    -LiteralPath 'Function:\script:Write-ComputerInventoryFileCreateNew' `
-                    -ErrorAction SilentlyContinue
-            }, $null, @()) | Out-Null
+            & $inventoryModule {
+                param($OriginalWriter)
+                Set-Item Function:\script:Write-ComputerInventoryFileCreateNew -Value $OriginalWriter -Force
+            } $script:OriginalCreateNewWriter | Out-Null
         }
     }
 
