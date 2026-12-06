@@ -1,4 +1,4 @@
-# Harness persistente de integração administrativa — Missão 40
+# Harness persistente de integração administrativa
 
 ## Objetivo e escopo
 
@@ -18,27 +18,27 @@ Este conjunto valida Unlock, Enable, Disable e Force Password Change de User, al
 PowerShell 7. O modo padrão é sintético:
 
 ```powershell
-pwsh -NoProfile -NonInteractive -File .\Validation\Missao40\Invoke-AdminMutationIntegration.ps1
+pwsh -NoProfile -NonInteractive -File .\Validation\AdminMutationIntegration\Invoke-AdminMutationIntegration.ps1
 ```
 
 Suites separadas:
 
 ```powershell
-pwsh -NoProfile -NonInteractive -File .\Validation\Missao40\Invoke-AdminMutationIntegration.ps1 -Suite User
-pwsh -NoProfile -NonInteractive -File .\Validation\Missao40\Invoke-AdminMutationIntegration.ps1 -Suite Group
-pwsh -NoProfile -NonInteractive -File .\Validation\Missao40\Invoke-AdminMutationIntegration.ps1 -Suite Negative
+pwsh -NoProfile -NonInteractive -File .\Validation\AdminMutationIntegration\Invoke-AdminMutationIntegration.ps1 -Suite User
+pwsh -NoProfile -NonInteractive -File .\Validation\AdminMutationIntegration\Invoke-AdminMutationIntegration.ps1 -Suite Group
+pwsh -NoProfile -NonInteractive -File .\Validation\AdminMutationIntegration\Invoke-AdminMutationIntegration.ps1 -Suite Negative
 ```
 
 Para a validação controlada com os módulos reais e dependências externas substituídas por stubs:
 
 ```powershell
-pwsh -NoProfile -NonInteractive -File .\Validation\Missao40\Invoke-AdminMutationIntegration.ps1 -Mode ProductionStubbed -Suite All
+pwsh -NoProfile -NonInteractive -File .\Validation\AdminMutationIntegration\Invoke-AdminMutationIntegration.ps1 -Mode ProductionStubbed -Suite All
 ```
 
 Para executar os pontos de entrada administrativos da Interface V2 com entrada determinística e imports transacionais, use um processo filho por ação/cenário:
 
 ```powershell
-pwsh -NoProfile -NonInteractive -File .\Validation\Missao40\Invoke-AdminMutationIntegration.ps1 -Mode InterfaceStubbed -Suite All
+pwsh -NoProfile -NonInteractive -File .\Validation\AdminMutationIntegration\Invoke-AdminMutationIntegration.ps1 -Mode InterfaceStubbed -Suite All
 ```
 
 Esse modo audita estaticamente os inicializadores e a closure local, instala o importador no SessionState da Interface, valida a allowlist antes do import `-Force`, instrumenta Core e Actions/Management antes de devolver o controle, e exige sentinelas, identidades, entrada consumida, contadores e marcador de gate. Cada cenário roda em processo separado para impedir reutilização de autorização ou instâncias forçadas. O modo não executa `Start-V2Interface` nem menus gerais; limita-se aos quatro pontos de entrada de ações User e aos dois pontos de entrada Group Add/Remove.

@@ -18,7 +18,7 @@ if ($userGate.AllowedPaths.Count -ne 3 -or $userGate.StaticEvidence.Modules.Coun
 $groupProductionFixture = New-AdminScenarioFixture -Operation GroupAdd -ScenarioName StaticClosureOnly
 $groupGate = New-AdminProductionGateState -ProjectRoot $root -Domain Group -Operation GroupAdd -Fixture $groupProductionFixture -Scenario $productionScenario
 if ($groupGate.AllowedPaths.Count -ne 3 -or $groupGate.StaticEvidence.Modules.Count -ne 3 -or $groupGate.StaticEvidence.Scripts.Count -ne 2 -or @($groupGate.StaticEvidence.ExternalImports | Where-Object Name -ne 'ActiveDirectory').Count -ne 0) { throw 'NEGATIVE-TEST-FAILED:group-static-closure-allowlist' }; $checks++
-$virtualSource = Join-Path $root 'Validation/Missao40/Virtual-Path-Probe.ps1'
+$virtualSource = Join-Path $root 'Validation/AdminMutationIntegration/Virtual-Path-Probe.ps1'
 $tokens = $null; $parseErrors = $null
 $virtualAst = [System.Management.Automation.Language.Parser]::ParseInput('$dependencyPath = Join-Path $PSScriptRoot "Child.ps1"; . $dependencyPath',[ref]$tokens,[ref]$parseErrors)
 if ($parseErrors.Count -ne 0) { throw 'NEGATIVE-TEST-FAILED:static-path-fixture-parse' }
@@ -54,10 +54,10 @@ $moduleStub = { [CmdletBinding()] param([string]$Identity) # INSTALL-STUB-SENTIN
 $installed = Install-AdminModuleStub -Module $commonModule[0] -CommandName 'Invoke-SyntheticOnlyProbe' -Stub $moduleStub -Sentinel 'INSTALL-STUB-SENTINEL' -RequiredParameters @('Identity') -ExpectedModulePath $commonPath -ProjectRoot $root
 $installedResult = & $commonModule[0] { param($identity) Invoke-SyntheticOnlyProbe -Identity $identity } 'fixture.user'
 if ($installed.CommandType -ne 'Function' -or -not [object]::ReferenceEquals($installed.Module,$commonModule[0]) -or $installed.ModulePath -ne $commonPath -or $installedResult -ne 'INSTALL-STUB-SENTINEL') { throw 'NEGATIVE-TEST-FAILED:real-module-sessionstate-stub-install' }; $checks++
-$mockPath = Join-Path $root 'Validation/Missao40/Synthetic/Fake.psm1'
+$mockPath = Join-Path $root 'Validation/AdminMutationIntegration/Synthetic/Fake.psm1'
 [void](Register-AdminSyntheticModule -State $state -Name 'Synthetic.Fake' -Path $mockPath)
 Assert-Throws { Assert-AdminImportAllowed -State $state -Path (Join-Path ([IO.Path]::GetTempPath()) 'untrusted.psm1') } 'path-outside-project'
-Assert-Throws { Assert-AdminImportAllowed -State $state -Path (Join-Path $root 'Validation/Missao40/Synthetic/Unexpected.psm1') } 'unexpected-import'
+Assert-Throws { Assert-AdminImportAllowed -State $state -Path (Join-Path $root 'Validation/AdminMutationIntegration/Synthetic/Unexpected.psm1') } 'unexpected-import'
 $module = Register-AdminModuleInstance -State $state -Name 'Synthetic.Core' -Path $mockPath
 Register-AdminSyntheticStub -State $state -Name 'Get-SentinelFixture' -Module $module -Parameters @('Identity') -Sentinel 'SYNTHETIC-STUB-SENTINEL' -Handler {
     param($s,$a)
@@ -73,7 +73,7 @@ Register-AdminSyntheticStub -State $state -Name 'Get-Fake' -Module $module -Para
 Assert-Throws { Assert-AdminSyntheticStub -State $state -Module $module -Name 'Get-Fake' -RequiredParameters @('Identity') -Sentinel 'STUB-GET-1' } 'wrong-signature'
 $replaced = Register-AdminModuleInstance -State $state -Name 'Synthetic.Core' -Path $mockPath
 Assert-Throws { Assert-AdminModuleIdentity -Expected $module -Actual $replaced } 'instance-replaced'
-$reloadPath = Join-Path $root 'Validation/Missao40/Synthetic/Reloadable.psm1'
+$reloadPath = Join-Path $root 'Validation/AdminMutationIntegration/Synthetic/Reloadable.psm1'
 [void](Register-AdminSyntheticModule -State $state -Name 'Synthetic.Reloadable' -Path $reloadPath)
 $firstReload = Invoke-AdminSyntheticImport -State $state -Path $reloadPath -Instrument {
     param($s,$m)
@@ -91,8 +91,8 @@ Assert-AdminSyntheticStub -State $state -Module $currentReload -Name 'Get-Reload
 if ($firstReload.InstanceId -eq $currentReload.InstanceId -or -not $state.ImportLog[$state.ImportLog.Count - 1].Force) { throw 'NEGATIVE-TEST-FAILED:force-reimport-generation-not-recorded' }
 $checks++
 $state.CapturedReferences.Clear()
-$nestedPath = Join-Path $root 'Validation/Missao40/Synthetic/NestedCore.psm1'
-$parentPath = Join-Path $root 'Validation/Missao40/Synthetic/ParentActions.psm1'
+$nestedPath = Join-Path $root 'Validation/AdminMutationIntegration/Synthetic/NestedCore.psm1'
+$parentPath = Join-Path $root 'Validation/AdminMutationIntegration/Synthetic/ParentActions.psm1'
 [void](Register-AdminSyntheticModule -State $state -Name 'Synthetic.NestedCore' -Path $nestedPath)
 [void](Register-AdminSyntheticModule -State $state -Name 'Synthetic.ParentActions' -Path $parentPath)
 $parentInstance = Invoke-AdminSyntheticImport -State $state -Path $parentPath -Force -NestedImports {
@@ -115,10 +115,10 @@ Register-AdminSyntheticStub -State $state -Name 'Get-Old' -Module $refModule -Pa
 Register-AdminCapturedReference -State $state -CommandName 'Get-Old' -Module $refModule -Sentinel 'OLD-REF' | Out-Null
 $state.Commands.Remove($refModule.InstanceId + '|Get-Old') | Out-Null
 Assert-Throws { Assert-AdminCapturedReferencesCurrent -State $state } 'stale-reference'
-$failPath = Join-Path $root 'Validation/Missao40/Synthetic/FailImport.psm1'
+$failPath = Join-Path $root 'Validation/AdminMutationIntegration/Synthetic/FailImport.psm1'
 [void](Register-AdminSyntheticModule -State $state -Name 'Synthetic.Fail' -Path $failPath -FailImport)
 Assert-Throws { Invoke-AdminSyntheticImport -State $state -Path $failPath -Instrument { $true } } 'import-failure'
-$instrumentPath = Join-Path $root 'Validation/Missao40/Synthetic/FailInstrument.psm1'
+$instrumentPath = Join-Path $root 'Validation/AdminMutationIntegration/Synthetic/FailInstrument.psm1'
 [void](Register-AdminSyntheticModule -State $state -Name 'Synthetic.FailInstrument' -Path $instrumentPath -FailInstrumentation)
 Assert-Throws { Invoke-AdminSyntheticImport -State $state -Path $instrumentPath -Instrument { $true } } 'instrumentation-failure'
 $authFailure = New-AdminScenarioFixture -Operation Unlock -ScenarioName NoAuthorization

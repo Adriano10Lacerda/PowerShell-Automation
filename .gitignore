@@ -23,3 +23,7 @@ __pycache__/
 /06-AD-Group-Management/Group-Configuration.json
 /07-GPO-Management/GPO-Configuration.json
 /08-Reporting/Reporting-Configuration.json
+
+# Test runner output and release packages
+TestResults/
+dist/

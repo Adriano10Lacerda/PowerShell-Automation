@@ -43,10 +43,10 @@ $integrityRelativePaths = @(
     'Core/Audit/Audit-Functions.psm1','10-Interface-V2/Interface-V2-Functions.psm1',
     'Core/User/Actions/Test-User-Account-Actions.ps1','Core/Group/Management/Test-GroupManagement.ps1',
     '10-Interface-V2/Test-Interface-V2.ps1',
-    'Validation/Missao40/Invoke-AdminMutationIntegration.ps1','Validation/Missao40/Integration.Common.psm1',
-    'Validation/Missao40/Integration.Fixtures.psm1','Validation/Missao40/Test-UserActions.ps1',
-    'Validation/Missao40/Test-GroupMutations.ps1','Validation/Missao40/Test-Isolation-Negative.ps1',
-    'Validation/Missao40/README.md'
+    'Validation/AdminMutationIntegration/Invoke-AdminMutationIntegration.ps1','Validation/AdminMutationIntegration/Integration.Common.psm1',
+    'Validation/AdminMutationIntegration/Integration.Fixtures.psm1','Validation/AdminMutationIntegration/Test-UserActions.ps1',
+    'Validation/AdminMutationIntegration/Test-GroupMutations.ps1','Validation/AdminMutationIntegration/Test-Isolation-Negative.ps1',
+    'Validation/AdminMutationIntegration/README.md'
 )
 $integrityBefore = @{}
 foreach ($relativePath in $integrityRelativePaths) {
