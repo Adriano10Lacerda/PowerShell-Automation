@@ -238,7 +238,7 @@ Write-TestResult `
 
 Write-TestResult `
     "Menu contém Exit" `
-    ($moduleContent -match "Exit")
+    ($moduleContent -match "Exit|-Label 'Sair'")
 
 
 # ============================================================
@@ -483,7 +483,7 @@ Write-TestResult `
 
 Write-TestResult `
     "Menu do usuário contém desbloqueio" `
-    ($moduleContent -match "2\. Desbloquear conta")
+    ($moduleContent -match "2. Desbloquear conta|-Key '2' -Label 'Desbloquear conta'")
 
 
 # ============================================================
@@ -512,7 +512,7 @@ Write-TestResult `
 
 Write-TestResult `
     "Menu contém ativação de conta" `
-    ($moduleContent -match "3\. Ativar conta")
+    ($moduleContent -match "3. Ativar conta|-Key '3' -Label 'Ativar conta'")
 
 
 # ============================================================
@@ -541,7 +541,7 @@ Write-TestResult `
 
 Write-TestResult `
     "Menu contém desativação de conta" `
-    ($moduleContent -match "4\. Desativar conta")
+    ($moduleContent -match "4. Desativar conta|-Key '4' -Label 'Desativar conta'")
 
 
 # ============================================================
@@ -570,7 +570,7 @@ Write-TestResult `
 
 Write-TestResult `
     "Menu contém força de troca de senha" `
-    ($moduleContent -match "5\. Forçar troca de senha no próximo logon")
+    ($moduleContent -match "5. Forçar troca de senha no próximo logon|-Key '5' -Label 'Forçar troca de senha no próximo logon'")
 
 
 # ============================================================
@@ -579,11 +579,11 @@ Write-TestResult `
 
 Write-TestResult `
     "Menu contém nova consulta" `
-    ($moduleContent -match "6\. Nova consulta")
+    ($moduleContent -match "6. Nova consulta|-Key '6' -Label 'Nova consulta'")
 
 Write-TestResult `
     "Menu do usuário mantém opção Voltar" `
-    ($moduleContent -match "0\. Voltar")
+    ($moduleContent -match "0\. Voltar|-Key '0' -Label 'Voltar'")
 
 Write-TestResult `
     "Simulation possui DisabledSamAccountNames" `

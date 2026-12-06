@@ -4,6 +4,74 @@
 # FUNÇÕES GERAIS
 # ============================================================
 
+$script:V2BoxWidth = 62
+
+function Get-V2Text {
+    # Returns the text in the current UI language (needed before padding/alignment,
+    # because the translated text can have a different length).
+    [CmdletBinding()]
+    param([AllowEmptyString()][string]$Text)
+
+    $command = Microsoft.PowerShell.Core\Get-Command -Name 'ConvertTo-PSALocalizedText' -CommandType Function -ErrorAction Ignore
+    if ($null -eq $command) { return $Text }
+    return (& $command -Text $Text)
+}
+
+function Get-V2ProductInfo {
+    [CmdletBinding()]
+    param()
+
+    $command = Microsoft.PowerShell.Core\Get-Command -Name 'Get-PSAProductInfo' -CommandType Function -ErrorAction Ignore
+    if ($null -ne $command) {
+        try { return (& $command) } catch { $null = $_ }
+    }
+    return [PSCustomObject]@{ Version = '1.0.0'; LicensedTo = ''; SupportContact = '' }
+}
+
+function Write-V2BoxLine {
+    [CmdletBinding()]
+    param(
+        [AllowEmptyString()][string]$Left = '',
+        [AllowEmptyString()][string]$Right = '',
+        [ConsoleColor]$LeftColor = 'White',
+        [ConsoleColor]$RightColor = 'DarkGray'
+    )
+
+    $inner = $script:V2BoxWidth - 6  # corners take 2; "║" + 2 spaces of padding on each side
+    $space = [Math]::Max(1, $inner - $Left.Length - $Right.Length)
+    Write-Host "  ║  " -NoNewline -ForegroundColor Cyan
+    Write-Host $Left -NoNewline -ForegroundColor $LeftColor
+    Write-Host (' ' * $space) -NoNewline
+    Write-Host $Right -NoNewline -ForegroundColor $RightColor
+    Write-Host "  ║" -ForegroundColor Cyan
+}
+
+function Write-V2StatusBar {
+    # One line with the configured domain, domain controller and the Windows operator.
+    [CmdletBinding()]
+    param()
+
+    $settings = Get-V2ProductSettings
+    $operator = if ($env:USERNAME) { $env:USERNAME } else { [Environment]::UserName }
+
+    Write-Host "   " -NoNewline
+    Write-Host (Get-V2Text 'Domínio:') -NoNewline -ForegroundColor DarkGray
+    if ([string]::IsNullOrWhiteSpace($settings.ADDomain)) {
+        Write-Host " " -NoNewline
+        Write-Host (Get-V2Text 'não configurado') -NoNewline -ForegroundColor Yellow
+    }
+    else {
+        Write-Host " $($settings.ADDomain)" -NoNewline -ForegroundColor White
+    }
+    if (-not [string]::IsNullOrWhiteSpace($settings.DomainController)) {
+        Write-Host "   DC:" -NoNewline -ForegroundColor DarkGray
+        Write-Host " $($settings.DomainController)" -NoNewline -ForegroundColor White
+    }
+    Write-Host "   " -NoNewline
+    Write-Host (Get-V2Text 'Operador:') -NoNewline -ForegroundColor DarkGray
+    Write-Host " $operator" -ForegroundColor White
+}
+
 function Write-V2Header {
     [CmdletBinding()]
     param(
@@ -16,14 +84,16 @@ function Write-V2Header {
     # Clear-Host fails when input/output is redirected (automation, some remote hosts).
     try { Clear-Host } catch { $null = $_ }
 
-    Write-Host ""
-    $versionCommand = Microsoft.PowerShell.Core\Get-Command -Name 'Get-PSAProductVersion' -CommandType Function -ErrorAction Ignore
-    $productVersion = if ($null -ne $versionCommand) { & $versionCommand } else { '1.0.0' }
+    $product = Get-V2ProductInfo
+    try { $Host.UI.RawUI.WindowTitle = "PowerShell Automation $($product.Version)" } catch { $null = $_ }
 
-    Write-Host "============================================================" -ForegroundColor Cyan
-    Write-Host "                 POWERSHELL AUTOMATION" -ForegroundColor White
-    Write-Host "                        v$productVersion" -ForegroundColor DarkGray
-    Write-Host "============================================================" -ForegroundColor Cyan
+    $border = '═' * ($script:V2BoxWidth - 2)
+    Write-Host ""
+    Write-Host "  ╔$border╗" -ForegroundColor Cyan
+    Write-V2BoxLine -Left 'POWERSHELL AUTOMATION' -Right "v$($product.Version)"
+    Write-V2BoxLine -Left (Get-V2Text 'Automação e administração de infraestrutura Microsoft') -LeftColor Gray
+    Write-Host "  ╚$border╝" -ForegroundColor Cyan
+    Write-V2StatusBar
     Write-Host ""
 
     Write-Host "  $Title" -ForegroundColor Yellow
@@ -33,6 +103,58 @@ function Write-V2Header {
     }
 
     Write-Host ""
+}
+
+function Write-V2MenuItem {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Key,
+        [Parameter(Mandatory)][string]$Label,
+        [string]$Description = '',
+        [ConsoleColor]$Color = 'White'
+    )
+
+    $labelText = Get-V2Text $Label
+    Write-Host "   " -NoNewline
+    Write-Host $Key -NoNewline -ForegroundColor Cyan
+    Write-Host "   " -NoNewline
+    if ([string]::IsNullOrWhiteSpace($Description)) {
+        Write-Host $labelText -ForegroundColor $Color
+        return
+    }
+    Write-Host $labelText -NoNewline -ForegroundColor $Color
+    Write-Host (' ' * [Math]::Max(2, 17 - $labelText.Length)) -NoNewline
+    Write-Host (Get-V2Text $Description) -ForegroundColor DarkGray
+}
+
+function Write-V2MenuFooter {
+    # Separator plus licensed customer and support contact (each shown only when filled in).
+    [CmdletBinding()]
+    param()
+
+    $product = Get-V2ProductInfo
+    Write-Host ("  " + ('─' * $script:V2BoxWidth)) -ForegroundColor DarkGray
+    if ($product.LicensedTo -or $product.SupportContact) {
+        Write-Host "  " -NoNewline
+        if ($product.LicensedTo) {
+            Write-Host (Get-V2Text 'Licenciado para:') -NoNewline -ForegroundColor DarkGray
+            Write-Host " $($product.LicensedTo)   " -NoNewline -ForegroundColor Gray
+        }
+        if ($product.SupportContact) {
+            Write-Host (Get-V2Text 'Suporte:') -NoNewline -ForegroundColor DarkGray
+            Write-Host " $($product.SupportContact)" -NoNewline -ForegroundColor Gray
+        }
+        Write-Host ""
+    }
+}
+
+function Write-V2InvalidOption {
+    [CmdletBinding()]
+    param()
+
+    Write-Host ""
+    Write-Host "  Opção inválida. Digite um dos números mostrados no menu." -ForegroundColor Red
+    Start-Sleep -Milliseconds 1200
 }
 
 
@@ -296,9 +418,9 @@ function Show-V2ComputerSummary {
     Write-Host ""
     Write-Host "------------------------------------------------------------" -ForegroundColor DarkGray
     Write-Host ""
-    Write-Host "  1. Atualizar consulta" -ForegroundColor White
-    Write-Host "  2. Ver detalhes" -ForegroundColor White
-    Write-Host "  0. Voltar" -ForegroundColor Red
+    Write-V2MenuItem -Key '1' -Label 'Atualizar consulta' -Color White
+    Write-V2MenuItem -Key '2' -Label 'Ver detalhes' -Color White
+    Write-V2MenuItem -Key '0' -Label 'Voltar' -Color Red
     Write-Host ""
 }
 
@@ -473,9 +595,7 @@ function Start-V2ComputerManagement {
                 }
 
                 default {
-                    Write-Host ""
-                    Write-Host "  Opção inválida." -ForegroundColor Red
-                    Start-Sleep -Seconds 1
+                    Write-V2InvalidOption
                 }
             }
 
@@ -599,13 +719,13 @@ function Show-V2UserSummary {
     Write-Host ""
     Write-Host "------------------------------------------------------------" -ForegroundColor DarkGray
     Write-Host ""
-    Write-Host "  1. Ver detalhes" -ForegroundColor White
-    Write-Host "  2. Desbloquear conta" -ForegroundColor Yellow
-    Write-Host "  3. Ativar conta" -ForegroundColor Green
-    Write-Host "  4. Desativar conta" -ForegroundColor Red
-    Write-Host "  5. Forçar troca de senha no próximo logon" -ForegroundColor Yellow
-    Write-Host "  6. Nova consulta" -ForegroundColor White
-    Write-Host "  0. Voltar" -ForegroundColor Red
+    Write-V2MenuItem -Key '1' -Label 'Ver detalhes' -Color White
+    Write-V2MenuItem -Key '2' -Label 'Desbloquear conta' -Color Yellow
+    Write-V2MenuItem -Key '3' -Label 'Ativar conta' -Color Green
+    Write-V2MenuItem -Key '4' -Label 'Desativar conta' -Color Red
+    Write-V2MenuItem -Key '5' -Label 'Forçar troca de senha no próximo logon' -Color Yellow
+    Write-V2MenuItem -Key '6' -Label 'Nova consulta' -Color White
+    Write-V2MenuItem -Key '0' -Label 'Voltar' -Color Red
     Write-Host ""
 }
 
@@ -1572,9 +1692,7 @@ function Start-V2UserManagement {
                     }
 
                     default {
-                        Write-Host ""
-                        Write-Host "  Opção inválida." -ForegroundColor Red
-                        Start-Sleep -Seconds 1
+                        Write-V2InvalidOption
                     }
                 }
 
@@ -1699,11 +1817,11 @@ function Show-V2GroupSummary {
     Write-Host ""
     Write-Host "------------------------------------------------------------" -ForegroundColor DarkGray
     Write-Host ""
-    Write-Host "  1. Listar membros" -ForegroundColor White
-    Write-Host "  2. Adicionar membro" -ForegroundColor Green
-    Write-Host "  3. Remover membro" -ForegroundColor Red
-    Write-Host "  4. Nova consulta" -ForegroundColor White
-    Write-Host "  0. Voltar" -ForegroundColor Red
+    Write-V2MenuItem -Key '1' -Label 'Listar membros' -Color White
+    Write-V2MenuItem -Key '2' -Label 'Adicionar membro' -Color Green
+    Write-V2MenuItem -Key '3' -Label 'Remover membro' -Color Red
+    Write-V2MenuItem -Key '4' -Label 'Nova consulta' -Color White
+    Write-V2MenuItem -Key '0' -Label 'Voltar' -Color Red
     Write-Host ""
 }
 
@@ -2157,9 +2275,7 @@ function Start-V2GroupManagement {
                     }
 
                     default {
-                        Write-Host ""
-                        Write-Host "  Opção inválida." -ForegroundColor Red
-                        Start-Sleep -Seconds 1
+                        Write-V2InvalidOption
                     }
                 }
 
@@ -2241,13 +2357,13 @@ function Start-V2PolicyManagement {
 
     do {
         Write-V2Header -Title "POLICIES" -Subtitle "Gerenciamento de Group Policy Objects"
-        Write-Host "  1. Listar GPOs" -ForegroundColor Green
-        Write-Host "  2. Consultar GPO" -ForegroundColor White
-        Write-Host "  3. Consultar vínculos" -ForegroundColor White
-        Write-Host "  4. Simular criação de GPO" -ForegroundColor White
+        Write-V2MenuItem -Key '1' -Label 'Listar GPOs' -Color Green
+        Write-V2MenuItem -Key '2' -Label 'Consultar GPO' -Color White
+        Write-V2MenuItem -Key '3' -Label 'Consultar vínculos' -Color White
+        Write-V2MenuItem -Key '4' -Label 'Simular criação de GPO' -Color White
         Write-Host ""
         Write-Host "  Modo de simulação: ATIVO" -ForegroundColor Yellow
-        Write-Host "  0. Voltar" -ForegroundColor Red
+        Write-V2MenuItem -Key '0' -Label 'Voltar' -Color Red
 
         $option = Read-Host "  Selecione uma opção"
         $operation = $null
@@ -2377,20 +2493,28 @@ function Show-V2MainMenu {
     [CmdletBinding()]
     param()
 
-    Write-V2Header `
-        -Title "IT INFRASTRUCTURE TOOL" `
-        -Subtitle "Automação e administração de infraestrutura Microsoft"
+    Write-V2Header -Title "MENU PRINCIPAL"
 
-    Write-Host "  1.  Users" -ForegroundColor Green
-    Write-Host "  2.  Accounts" -ForegroundColor Green
-    Write-Host "  3.  Groups" -ForegroundColor Green
-    Write-Host "  4.  Computers" -ForegroundColor Green
-    Write-Host "  5.  Policies" -ForegroundColor Green
-    Write-Host "  6.  Reports" -ForegroundColor Green
-    Write-Host "  7.  Settings" -ForegroundColor Green
+    # Every menu starts in simulation; a real operation always needs typed, single-use authorization.
+    Write-Host "   " -NoNewline
+    Write-Host (Get-V2Text 'Modo padrão:') -NoNewline -ForegroundColor DarkGray
+    Write-Host " " -NoNewline
+    Write-Host (Get-V2Text '● SIMULAÇÃO') -NoNewline -ForegroundColor Black -BackgroundColor Yellow
+    Write-Host " " -NoNewline
+    Write-Host (Get-V2Text 'operações reais pedem autorização a cada vez') -ForegroundColor DarkGray
     Write-Host ""
-    Write-Host "  0.  Exit" -ForegroundColor Red
+
+    Write-V2MenuItem -Key '1' -Label 'Usuários' -Description 'Consultar, desbloquear, ativar e desativar contas'
+    Write-V2MenuItem -Key '2' -Label 'Contas' -Description 'Gerar senha, criar usuário no AD ou Entra ID'
+    Write-V2MenuItem -Key '3' -Label 'Grupos' -Description 'Consultar grupos e alterar membros'
+    Write-V2MenuItem -Key '4' -Label 'Computadores' -Description 'Resumo, detalhes e inventário'
+    Write-V2MenuItem -Key '5' -Label 'Políticas' -Description 'GPOs e vínculos (simulação)'
+    Write-V2MenuItem -Key '6' -Label 'Relatórios' -Description 'Relatórios, inventário e auditoria'
+    Write-V2MenuItem -Key '7' -Label 'Configurações' -Description 'Idioma, domínio e pastas'
     Write-Host ""
+    Write-V2MenuItem -Key '0' -Label 'Sair' -Color Red
+    Write-Host ""
+    Write-V2MenuFooter
 }
 
 
@@ -2452,12 +2576,7 @@ function Start-V2Interface {
             }
 
             default {
-                Write-Host ""
-                Write-Host `
-                    "  Opção inválida." `
-                    -ForegroundColor Red
-
-                Start-Sleep -Seconds 1
+                Write-V2InvalidOption
             }
         }
 
@@ -2471,6 +2590,10 @@ function Start-V2Interface {
 
 Export-ModuleMember -Function @(
     "Write-V2Header",
+    "Write-V2MenuItem",
+    "Write-V2MenuFooter",
+    "Write-V2InvalidOption",
+    "Get-V2Text",
     "Pause-V2",
     "Show-V2DevelopmentMessage",
     "Get-V2StatusColor",

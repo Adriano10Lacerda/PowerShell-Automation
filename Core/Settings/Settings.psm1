@@ -21,6 +21,61 @@ function Get-PSAProductVersion {
     return $script:ProductVersion
 }
 
+function ConvertTo-PSADisplayText {
+    [CmdletBinding()]
+    param([AllowNull()][object]$Value, [int]$MaxLength = 80)
+
+    $text = ([string]$Value) -replace '[\p{Cc}\p{Cf}]', ''
+    $text = $text.Trim()
+    if ($text.Length -gt $MaxLength) { $text = $text.Substring(0, $MaxLength) }
+    return $text
+}
+
+function Get-PSAProductInfo {
+    <#
+    .SYNOPSIS
+        Product identity shown on screen: version, licensed customer and vendor support contact.
+    .DESCRIPTION
+        LicensedTo comes from install-info.json (written by Install.ps1 -LicensedTo).
+        SupportContact comes from Core/Settings/Product.psd1 (filled by the vendor before Build-Release).
+        Missing or invalid files give empty values; this function never throws.
+    #>
+    [CmdletBinding()]
+    param()
+
+    $productRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
+    $licensedTo = ''
+    $supportContact = ''
+
+    $installInfo = Join-Path $productRoot 'install-info.json'
+    if (Test-Path -LiteralPath $installInfo -PathType Leaf) {
+        try {
+            $info = Get-Content -LiteralPath $installInfo -Raw -Encoding utf8 | ConvertFrom-Json -ErrorAction Stop
+            if ($info.PSObject.Properties.Name -contains 'LicensedTo') {
+                $licensedTo = ConvertTo-PSADisplayText -Value $info.LicensedTo
+            }
+        }
+        catch { $null = $_ }
+    }
+
+    $productFile = Join-Path $PSScriptRoot 'Product.psd1'
+    if (Test-Path -LiteralPath $productFile -PathType Leaf) {
+        try {
+            $product = Import-PowerShellDataFile -LiteralPath $productFile -ErrorAction Stop
+            if ($product.ContainsKey('SupportContact')) {
+                $supportContact = ConvertTo-PSADisplayText -Value $product.SupportContact
+            }
+        }
+        catch { $null = $_ }
+    }
+
+    return [PSCustomObject]@{
+        Version        = $script:ProductVersion
+        LicensedTo     = $licensedTo
+        SupportContact = $supportContact
+    }
+}
+
 function Get-PSASupportedLanguage {
     [CmdletBinding()]
     param()
@@ -152,6 +207,8 @@ function Save-PSASettings {
 
 Export-ModuleMember -Function @(
     'Get-PSAProductVersion',
+    'Get-PSAProductInfo',
+    'ConvertTo-PSADisplayText',
     'Get-PSASupportedLanguage',
     'Get-PSADataRoot',
     'Get-PSASettings',

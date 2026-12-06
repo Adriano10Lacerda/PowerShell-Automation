@@ -64,11 +64,11 @@ function Start-V2AccountsMenu {
             -Title "CONTAS" `
             -Subtitle "Criação de contas e senhas iniciais"
 
-        Write-Host "  1. Gerar senha inicial segura" -ForegroundColor White
-        Write-Host "  2. Criar usuário no Active Directory" -ForegroundColor White
-        Write-Host "  3. Criar usuário no Microsoft Entra ID" -ForegroundColor White
+        Write-V2MenuItem -Key "1" -Label "Gerar senha" -Description "Senha inicial segura para um novo usuário"
+        Write-V2MenuItem -Key "2" -Label "Usuário AD" -Description "Criar usuário no Active Directory"
+        Write-V2MenuItem -Key "3" -Label "Usuário Entra ID" -Description "Criar usuário no Microsoft Entra ID"
         Write-Host ""
-        Write-Host "  0. Voltar" -ForegroundColor Red
+        Write-V2MenuItem -Key "0" -Label "Voltar" -Color Red
         Write-Host ""
 
         $option = Read-Host "  Selecione uma opção"
@@ -105,9 +105,7 @@ function Start-V2AccountsMenu {
             }
             "0" { }
             default {
-                Write-Host ""
-                Write-Host "  Opção inválida." -ForegroundColor Red
-                Start-Sleep -Seconds 1
+                Write-V2InvalidOption
             }
         }
     } while ($option -ne "0")
@@ -155,11 +153,11 @@ function Start-V2ReportsMenu {
             -Title "RELATÓRIOS" `
             -Subtitle "Relatórios, inventário e auditoria"
 
-        Write-Host "  1. Gerar relatório consolidado (Reporting)" -ForegroundColor White
-        Write-Host "  2. Inventário deste computador" -ForegroundColor White
-        Write-Host "  3. Ver registro de auditoria" -ForegroundColor White
+        Write-V2MenuItem -Key "1" -Label "Consolidado" -Description "Gerar relatório consolidado (Reporting)"
+        Write-V2MenuItem -Key "2" -Label "Inventário" -Description "Inventário deste computador (JSON/CSV)"
+        Write-V2MenuItem -Key "3" -Label "Auditoria" -Description "Ver registro de auditoria"
         Write-Host ""
-        Write-Host "  0. Voltar" -ForegroundColor Red
+        Write-V2MenuItem -Key "0" -Label "Voltar" -Color Red
         Write-Host ""
 
         $option = Read-Host "  Selecione uma opção"
@@ -203,9 +201,7 @@ function Start-V2ReportsMenu {
             }
             "0" { }
             default {
-                Write-Host ""
-                Write-Host "  Opção inválida." -ForegroundColor Red
-                Start-Sleep -Seconds 1
+                Write-V2InvalidOption
             }
         }
     } while ($option -ne "0")
@@ -229,12 +225,12 @@ function Start-V2SettingsMenu {
         Write-Host "  DomainController padrão: $($settings.DomainController)" -ForegroundColor Gray
         Write-Host "  Domínio do UPN         : $($settings.UPNDomain)" -ForegroundColor Gray
         Write-Host ""
-        Write-Host "  1. Idioma / Language" -ForegroundColor White
-        Write-Host "  2. Padrões do Active Directory" -ForegroundColor White
-        Write-Host "  3. Validar arquivo de configuração" -ForegroundColor White
-        Write-Host "  4. Mostrar pastas do produto" -ForegroundColor White
+        Write-V2MenuItem -Key "1" -Label "Idioma / Language" -Description "Português ou English"
+        Write-V2MenuItem -Key "2" -Label "Domínio" -Description "Padrões do Active Directory"
+        Write-V2MenuItem -Key "3" -Label "Validar" -Description "Validar arquivo de configuração"
+        Write-V2MenuItem -Key "4" -Label "Pastas" -Description "Mostrar pastas do produto"
         Write-Host ""
-        Write-Host "  0. Voltar" -ForegroundColor Red
+        Write-V2MenuItem -Key "0" -Label "Voltar" -Color Red
         Write-Host ""
 
         $option = Read-Host "  Selecione uma opção"
@@ -311,9 +307,7 @@ function Start-V2SettingsMenu {
             }
             "0" { }
             default {
-                Write-Host ""
-                Write-Host "  Opção inválida." -ForegroundColor Red
-                Start-Sleep -Seconds 1
+                Write-V2InvalidOption
             }
         }
     } while ($option -ne "0")

@@ -21,6 +21,10 @@
 .PARAMETER NoShortcut
     Does not create the Start Menu shortcut.
 
+.PARAMETER LicensedTo
+    Name of the licensed customer, shown at the bottom of the main menu.
+    On update, the name of the previous installation is kept when this is not given.
+
 .EXAMPLE
     pwsh -ExecutionPolicy Bypass -File .\Install.ps1
 #>
@@ -31,7 +35,10 @@ param(
 
     [switch]$AcceptEula,
 
-    [switch]$NoShortcut
+    [switch]$NoShortcut,
+
+    [ValidateLength(0, 80)]
+    [string]$LicensedTo
 )
 
 $ErrorActionPreference = 'Stop'
@@ -67,6 +74,21 @@ if (-not $AcceptEula) {
         exit 1
     }
 }
+
+# Licensed customer: parameter > previous installation > question (interactive installs only).
+$infoPath = Join-Path $targetRoot 'install-info.json'
+if (-not $PSBoundParameters.ContainsKey('LicensedTo') -and (Test-Path -LiteralPath $infoPath)) {
+    try {
+        $previous = Get-Content -LiteralPath $infoPath -Raw -Encoding utf8 | ConvertFrom-Json -ErrorAction Stop
+        if ($previous.PSObject.Properties.Name -contains 'LicensedTo') { $LicensedTo = [string]$previous.LicensedTo }
+    }
+    catch { $null = $_ }
+}
+if (-not $PSBoundParameters.ContainsKey('LicensedTo') -and [string]::IsNullOrWhiteSpace($LicensedTo) -and -not $AcceptEula) {
+    $LicensedTo = Read-Host 'Nome da empresa licenciada / Licensed company name (ENTER = em branco / blank)'
+}
+$LicensedTo = (([string]$LicensedTo) -replace '[\p{Cc}\p{Cf}]', '').Trim()
+if ($LicensedTo.Length -gt 80) { $LicensedTo = $LicensedTo.Substring(0, 80) }
 
 $null = New-Item -ItemType Directory -Path $targetRoot -Force
 
@@ -109,8 +131,9 @@ $info = [ordered]@{
     InstalledAt = (Get-Date).ToString('o')
     InstallPath = $targetRoot
     InstalledBy = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    LicensedTo  = $LicensedTo
 }
-$info | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $targetRoot 'install-info.json') -Encoding utf8
+$info | ConvertTo-Json | Set-Content -LiteralPath $infoPath -Encoding utf8
 
 if (-not $NoShortcut) {
     $pwsh = (Get-Command pwsh -ErrorAction Stop).Source

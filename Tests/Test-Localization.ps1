@@ -62,7 +62,7 @@ Assert-Test 'No pt-BR text maps to two different en-US texts' {
 function Get-ProductUiText {
     param([string]$Root)
 
-    $commands = 'Write-Host', 'Read-Host', 'Write-V2Header', 'Show-V2DevelopmentMessage'
+    $commands = 'Write-Host', 'Read-Host', 'Write-V2Header', 'Show-V2DevelopmentMessage', 'Write-V2MenuItem', 'Get-V2Text'
     $files = Get-ChildItem $Root -Recurse -File -Include *.ps1, *.psm1 | Where-Object {
         $_.Name -notlike 'Test-*' -and
         # Installer and uninstaller run before the catalog is loaded and print both languages side by side.

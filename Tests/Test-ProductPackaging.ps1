@@ -126,25 +126,28 @@ try {
     }
 
     Assert-Test 'Install copies the product and creates configs from the examples' {
-        $output = & $pwshPath -NoProfile -NonInteractive -File $installScript -InstallPath $installDir -AcceptEula -NoShortcut 2>&1
+        $output = & $pwshPath -NoProfile -NonInteractive -File $installScript -InstallPath $installDir -AcceptEula -NoShortcut -LicensedTo "ACME Test Ltda" 2>&1
         if ($LASTEXITCODE -ne 0) { throw ($output | Out-String) }
         (Test-Path -LiteralPath (Join-Path $installDir 'install-info.json')) -and
             (Test-Path -LiteralPath (Join-Path $installDir '02-Configuration/config.json')) -and
             (Test-Path -LiteralPath (Join-Path $installDir '03-AD-User-Provisioning/AD-Configuration.json'))
     }
 
-    Assert-Test 'Installed product starts and exits cleanly' {
+    Assert-Test 'Installed product starts, shows licensed name and simulation mode, and exits' {
         $output = "0`n" | & $pwshPath -NoProfile -File (Join-Path $installDir '10-Interface-V2/Interface-V2.ps1') -Language en-US 2>&1
-        $LASTEXITCODE -eq 0 -and (($output | Out-String) -match 'POWERSHELL AUTOMATION closed')
+        $text = $output | Out-String
+        $LASTEXITCODE -eq 0 -and $text -match 'POWERSHELL AUTOMATION closed' -and
+            $text -match 'Licensed to: ACME Test Ltda' -and $text -match 'SIMULATION' -and $text -match 'Users\s+Look up'
     }
 
-    Assert-Test 'Update keeps the customer configuration files' {
+    Assert-Test 'Update keeps the customer configuration files and the licensed name' {
         $config = Join-Path $installDir '02-Configuration/config.json'
         $custom = '{"Prefixo":"ACME","QuantidadeCaracteres":16,"FormatoData":"ddMM","CaracteresEspeciais":"!@#"}'
         Set-Content -LiteralPath $config -Value $custom -Encoding utf8
         $output = & $pwshPath -NoProfile -NonInteractive -File $installScript -InstallPath $installDir -AcceptEula -NoShortcut 2>&1
         if ($LASTEXITCODE -ne 0) { throw ($output | Out-String) }
-        (Get-Content -LiteralPath $config -Raw).Trim() -eq $custom
+        (Get-Content -LiteralPath $config -Raw).Trim() -eq $custom -and
+            ((Get-Content -LiteralPath (Join-Path $installDir 'install-info.json') -Raw | ConvertFrom-Json).LicensedTo -eq 'ACME Test Ltda')
     }
 
     Assert-Test 'Installer writes an audit record' {
