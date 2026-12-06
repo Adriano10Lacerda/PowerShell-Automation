@@ -25,6 +25,8 @@ function New-ConfinedWorkspaceBlockedError {
 
 function Assert-ConfinedWorkspaceProviderReady {
     [CmdletBinding()]
+    param()
+
     if ([string]::IsNullOrWhiteSpace($script:TrustedProviderId) -or
         [string]::IsNullOrWhiteSpace($script:TrustedProviderSpkiBase64)) {
         $record = New-ConfinedWorkspaceBlockedError -ErrorId 'ConfinedWorkspaceRunner.ProviderUnavailable' -Message 'Não há provider confiável de plataforma descartável configurado; nenhuma raiz pode ser emitida ou aceita.' -Target $null

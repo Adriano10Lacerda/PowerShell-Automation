@@ -65,6 +65,8 @@ function Get-ProductUiText {
     $commands = 'Write-Host', 'Read-Host', 'Write-V2Header', 'Show-V2DevelopmentMessage'
     $files = Get-ChildItem $Root -Recurse -File -Include *.ps1, *.psm1 | Where-Object {
         $_.Name -notlike 'Test-*' -and
+        # Installer and uninstaller run before the catalog is loaded and print both languages side by side.
+        $_.Name -notin 'Install.ps1', 'Uninstall.ps1' -and
         $_.FullName -notmatch '[\\/](Validation|Tests|11-Interface-GUI|09-Interface|\.git|dist)[\\/]'
     }
     foreach ($file in $files) {
