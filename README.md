@@ -1,6 +1,14 @@
 # PowerShell Automation Toolkit
 ## Enterprise IT Automation
 
+[Português](README.pt-BR.md) · English
+
+![PowerShell](https://img.shields.io/badge/PowerShell-7+-5391FE?style=flat&logo=powershell&logoColor=white)
+![Active Directory](https://img.shields.io/badge/Active_Directory-0078D6?style=flat&logo=windows&logoColor=white)
+![Entra ID](https://img.shields.io/badge/Microsoft_Entra_ID-0078D4?style=flat&logo=microsoft&logoColor=white)
+![Tests](https://img.shields.io/badge/Tests-696_passing-brightgreen?style=flat)
+![License](https://img.shields.io/badge/License-MIT-green?style=flat)
+
 ![PowerShell Automation Toolkit Interface](docs/interface.png)
 
 A modular PowerShell automation toolkit designed to automate common IT infrastructure and administration tasks across on-premises Active Directory, Microsoft Entra ID, endpoint inventory, Group Policy, reporting, and configuration management.
